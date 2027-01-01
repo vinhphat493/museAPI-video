@@ -6,6 +6,8 @@
  * 每个案例都来自真实产出，不是臆造。
  */
 
+import { t } from '../i18n';
+
 /* ---------------- 场景卡片（空状态顶部） ---------------- */
 export const SCENES = [
   {
@@ -159,4 +161,28 @@ export const INSPIRATIONS = [
 export function inspirationsByScene(sceneId) {
   if (!sceneId || sceneId === 'all') return INSPIRATIONS;
   return INSPIRATIONS.filter((i) => i.scene === sceneId);
+}
+
+/* ---------------- i18n 本地化辅助（数据源仍是中文 key；翻译在 i18n/locales/inspirations.js） ----------------
+ * 提示词 prompt 本身是英文（Muse Video 为英文模型），所有语言下都原样使用，不做翻译。
+ * 这些函数在渲染时调用（读取当前语言），返回新对象，不修改原数据。 */
+
+/** 场景卡片：翻译 title / desc */
+export function localizeScene(s) {
+  return { ...s, title: t(s.title), desc: t(s.desc) };
+}
+
+/** 灵感案例：翻译 title / tags / source；prompt 保持英文原文 */
+export function localizeInspiration(it) {
+  return {
+    ...it,
+    title: t(it.title),
+    tags: (it.tags || []).map((x) => t(x)),
+    source: t(it.source),
+  };
+}
+
+/** 镜头简报公式：pattern 保持英文，rules 的 k / v 翻译 */
+export function localizeFormula(f = FORMULA) {
+  return { ...f, rules: f.rules.map((r) => ({ ...r, k: t(r.k), v: t(r.v) })) };
 }

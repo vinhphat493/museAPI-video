@@ -5,6 +5,7 @@ import {
 import { clsx } from 'clsx';
 import { api } from '../lib/api.js';
 import { useToast } from './ui.jsx';
+import { useT, dateLocale } from '../i18n';
 
 /**
  * 多环境导入：
@@ -13,6 +14,7 @@ import { useToast } from './ui.jsx';
  */
 export default function ChromeImportModal({ open, onClose, onDone }) {
   const toast = useToast();
+  const t = useT();
   const [source, setSource] = useState('chrome'); // chrome | port
   const [status, setStatus] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -62,7 +64,7 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
 
   const doBind = async () => {
     setPhase('working');
-    setMsg(source === 'port' ? `正在连接 ${port} 端口…` : '正在重启 Chrome 并读取 Cookie…');
+    setMsg(source === 'port' ? t('正在连接 {port} 端口…', { port }) : t('正在重启 Chrome 并读取 Cookie…'));
     // 没填备注名时，自动用环境名，方便多账号区分
     const fallbackLabel = source === 'chrome'
       ? (currentProfile?.name || 'chrome')
@@ -74,7 +76,7 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
         : await api.chromeRestartBind(finalLabel, profileDir || undefined);
       setResult(out);
       setPhase('done');
-      toast('账号已导入', 'ok');
+      toast(t('账号已导入'), 'ok');
       onDone?.();
     } catch (e) {
       setPhase('error');
@@ -85,7 +87,7 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
   const closeDebug = async () => {
     try {
       await api.chromeCloseDebug();
-      toast('已关闭调试模式', 'ok');
+      toast(t('已关闭调试模式'), 'ok');
       await check();
     } catch (e) {
       toast(e.message, 'error');
@@ -102,9 +104,9 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
         // 优先选有 muse 登录态的那个
         const best = out.ports.find((p) => p.hasMuse === true) || out.ports[0];
         setCustomPort(String(best.port));
-        toast(`找到 ${out.ports.length} 个 CDP 端口`, 'ok');
+        toast(t('找到 {n} 个 CDP 端口', { n: out.ports.length }), 'ok');
       } else {
-        toast('没发现 CDP 端口，请先启动浏览器环境', 'error');
+        toast(t('没发现 CDP 端口，请先启动浏览器环境'), 'error');
       }
     } catch (e) {
       toast(e.message, 'error');
@@ -122,7 +124,7 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
       <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl border border-[#1e2432] bg-ink-850 shadow-2xl fade-in">
         <div className="flex items-center justify-between border-b border-[#1e2432] px-5 py-3.5">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold text-white">
-            <Chrome size={15} className="text-brand-400" /> 从浏览器自动导入
+            <Chrome size={15} className="text-brand-400" /> {t('从浏览器自动导入')}
           </h3>
           <button onClick={onClose} className="rounded-lg p-1.5 text-mist-400 hover:bg-ink-700 hover:text-white">
             <X size={15} />
@@ -133,8 +135,8 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
           {/* 来源切换 */}
           <div className="flex gap-1 rounded-xl bg-ink-900 p-1">
             {[
-              ['chrome', '本机 Chrome', Chrome],
-              ['port', '自定义端口', Plug],
+              ['chrome', t('本机 Chrome'), Chrome],
+              ['port', t('自定义端口'), Plug],
             ].map(([k, text, Icon]) => (
               <button
                 key={k}
@@ -154,14 +156,14 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
             <>
               <div>
                 <label className="mb-1.5 block text-[12px] text-mist-300">
-                  浏览器环境（Profile）
+                  {t('浏览器环境（Profile）')}
                   {status?.profiles?.length > 0 && (
-                    <span className="ml-1 text-ink-500">共 {status.profiles.length} 个</span>
+                    <span className="ml-1 text-ink-500">{t('共 {n} 个', { n: status.profiles.length })}</span>
                   )}
                 </label>
                 {checking ? (
                   <div className="flex items-center gap-2 py-2 text-[12px] text-mist-400">
-                    <Loader2 size={12} className="animate-spin" /> 读取中…
+                    <Loader2 size={12} className="animate-spin" /> {t('读取中…')}
                   </div>
                 ) : status?.profiles?.length ? (
                   <select
@@ -171,17 +173,17 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
                   >
                     {status.profiles.map((p) => (
                       <option key={p.dir} value={p.dir}>
-                        {p.name}　（{p.dir}
-                        {p.activeTime ? ` · ${new Date(p.activeTime).toLocaleDateString('zh-CN')}` : ''}）
+                        {t('{name}（{dir}{date}）', { name: p.name, dir: p.dir, date: p.activeTime ? ` · ${new Date(p.activeTime).toLocaleDateString(dateLocale())}` : '' })}
+                        
                       </option>
                     ))}
                   </select>
                 ) : (
-                  <p className="text-[12px] text-mist-400">没有读到 profile 列表</p>
+                  <p className="text-[12px] text-mist-400">{t('没有读到 profile 列表')}</p>
                 )}
                 {currentProfile && (
                   <p className="mt-1 font-mono text-[10.5px] text-ink-500">
-                    将在「{currentProfile.name}」这个环境里读取 muse.ai 登录态
+                    {t('将在「{name}」这个环境里读取 muse.ai 登录态', { name: currentProfile.name })}
                   </p>
                 )}
               </div>
@@ -189,12 +191,12 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
               {needsRestart && (
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
                   <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-amber-200">
-                    <AlertTriangle size={13} /> 需要重启 Chrome
+                    <AlertTriangle size={13} /> {t('需要重启 Chrome')}
                   </p>
                   <ul className="mt-1.5 space-y-1 pl-4 text-[11.5px] leading-relaxed text-amber-200/80" style={{ listStyle: 'disc' }}>
-                    <li>会关闭当前所有 Chrome 窗口（含其他 profile）</li>
-                    <li>重启后自动切到上面选的环境，标签页会恢复</li>
-                    <li>确保这个环境里 muse.ai 是登录状态</li>
+                    <li>{t('会关闭当前所有 Chrome 窗口（含其他 profile）')}</li>
+                    <li>{t('重启后自动切到上面选的环境，标签页会恢复')}</li>
+                    <li>{t('确保这个环境里 muse.ai 是登录状态')}</li>
                   </ul>
                 </div>
               )}
@@ -206,14 +208,14 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
             <>
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="text-[12px] text-mist-300">CDP 调试端口</label>
+                  <label className="text-[12px] text-mist-300">{t('CDP 调试端口')}</label>
                   <button
                     onClick={scanPorts}
                     disabled={scanning}
                     className="flex items-center gap-1 text-[11px] text-brand-400 hover:text-brand-300 disabled:opacity-50"
                   >
                     {scanning ? <Loader2 size={10} className="animate-spin" /> : <Search size={10} />}
-                    {scanning ? '扫描中…' : '扫描本机'}
+                    {scanning ? t('扫描中…') : t('扫描本机')}
                   </button>
                 </div>
                 <input
@@ -228,14 +230,14 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
                   <div className="mt-2 rounded-lg border border-[#232a38] bg-ink-900/60 p-2">
                     {scanResult.ports?.length === 0 ? (
                       <p className="px-1 py-1 text-[11px] leading-relaxed text-mist-400">
-                        扫描了 {scanResult.scanned} 个监听端口，没有发现 CDP 调试端口。
+                        {t('扫描了 {n} 个监听端口，没有发现 CDP 调试端口。', { n: scanResult.scanned })}
                         <br />
-                        说明目前没有浏览器以调试模式运行 —— 先在 AdsPower / BitBrowser 里启动环境。
+                        {t('说明目前没有浏览器以调试模式运行 —— 先在 AdsPower / BitBrowser 里启动环境。')}
                       </p>
                     ) : (
                       <>
                         <p className="mb-1.5 px-1 text-[10.5px] text-ink-500">
-                          扫描 {scanResult.scanned} 个端口，找到 {scanResult.ports.length} 个 CDP：
+                          {t('扫描 {scanned} 个端口，找到 {n} 个 CDP：', { scanned: scanResult.scanned, n: scanResult.ports.length })}
                         </p>
                         <div className="space-y-1">
                           {scanResult.ports.map((p) => (
@@ -253,10 +255,10 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
                               </span>
                               {p.hasMuse === true ? (
                                 <span className="rounded bg-brand-500/20 px-1.5 py-0.5 text-[9.5px] text-brand-300">
-                                  有 muse 登录态
+                                  {t('有 muse 登录态')}
                                 </span>
                               ) : p.hasMuse === false ? (
-                                <span className="text-[9.5px] text-ink-500">未登录 muse</span>
+                                <span className="text-[9.5px] text-ink-500">{t('未登录 muse')}</span>
                               ) : (
                                 <span className="text-[9.5px] text-ink-500">?</span>
                               )}
@@ -269,7 +271,7 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
                 )}
 
                 <p className="mt-1.5 text-[11px] leading-relaxed text-mist-400">
-                  适用于 AdsPower / BitBrowser 等指纹浏览器：先启动目标环境，再点「扫描本机」自动发现端口。
+                  {t('适用于 AdsPower / BitBrowser 等指纹浏览器：先启动目标环境，再点「扫描本机」自动发现端口。')}
                 </p>
               </div>
 
@@ -277,7 +279,7 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
                 <div className="flex flex-wrap gap-1.5">
                   {status.fingerprintBrowsers.map((b) => (
                     <span key={b.name} className="rounded-full border border-[#232a38] px-2.5 py-1 text-[10.5px] text-mist-400">
-                      检测到 {b.name}
+                      {t('检测到 {name}', { name: b.name })}
                     </span>
                   ))}
                 </div>
@@ -285,9 +287,9 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
 
               <div className="rounded-xl border border-[#232a38] px-3 py-2.5">
                 <p className="text-[11px] leading-relaxed text-mist-400">
-                  <b className="text-mist-200">AdsPower</b>：启动环境后，在其 API 响应或设置里能看到调试端口。<br />
-                  <b className="text-mist-200">BitBrowser</b>：环境详情里有「调试端口」字段。<br />
-                  端口只接受本机连接（127.0.0.1）。
+                  <b className="text-mist-200">AdsPower</b>{t('：启动环境后，在其 API 响应或设置里能看到调试端口。')}<br />
+                  <b className="text-mist-200">BitBrowser</b>{t('：环境详情里有「调试端口」字段。')}<br />
+                  {t('端口只接受本机连接（127.0.0.1）。')}
                 </p>
               </div>
             </>
@@ -296,14 +298,14 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
           {/* 连接状态 */}
           {!checking && status && (
             <div className="space-y-1.5 rounded-xl bg-ink-900 p-3">
-              <Row label="Chrome 已安装" ok={status.chromeInstalled} value={status.chromeInstalled ? '是' : '否'} />
+              <Row label={t('Chrome 已安装')} ok={status.chromeInstalled} value={status.chromeInstalled ? t('是') : t('否')} />
               {source === 'chrome' && (
-                <Row label="Chrome 正在运行" value={status.chromeRunning ? `${status.chromeRunning} 个进程` : '未运行'} />
+                <Row label={t('Chrome 正在运行')} value={status.chromeRunning ? t('{n} 个进程', { n: status.chromeRunning }) : t('未运行')} />
               )}
               <Row
-                label={`端口 ${status.debugPort}`}
+                label={t('端口 {port}', { port: status.debugPort })}
                 ok={portReady}
-                value={portReady ? `已连接（${status.browser}）` : '未响应'}
+                value={portReady ? t('已连接（{browser}）', { browser: status.browser }) : t('未响应')}
               />
             </div>
           )}
@@ -311,11 +313,11 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
           {/* 备注名 */}
           {(phase === 'idle' || phase === 'error') && (
             <div>
-              <label className="mb-1.5 block text-[12px] text-mist-300">备注名（可留空）</label>
+              <label className="mb-1.5 block text-[12px] text-mist-300">{t('备注名（可留空）')}</label>
               <input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder={currentProfile ? `比如：${currentProfile.name}` : '比如：主号'}
+                placeholder={currentProfile ? t('比如：{name}', { name: currentProfile.name }) : t('比如：主号')}
                 className="h-9 w-full rounded-lg border border-[#1e2432] bg-ink-900 px-3 text-[12.5px] text-mist-100 outline-none placeholder:text-mist-400/60 focus:border-brand-500/50"
               />
             </div>
@@ -330,11 +332,11 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
           {phase === 'done' && result && (
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
               <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-emerald-300">
-                <CheckCircle2 size={14} /> 导入成功
+                <CheckCircle2 size={14} /> {t('导入成功')}
               </p>
               <p className="mt-1 text-[11.5px] text-mist-400">
-                账号：{result.account?.label} · 读到 {result.cookieCount} 条 Cookie
-                {result.restarted && '（Chrome 已重启）'}
+                {t('账号：{label} · 读到 {n} 条 Cookie', { label: result.account?.label ?? '', n: result.cookieCount ?? 0 })}
+                {result.restarted && t('（Chrome 已重启）')}
               </p>
               {result.warning && <p className="mt-1 text-[11px] text-amber-300">{result.warning}</p>}
             </div>
@@ -343,7 +345,7 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
           {phase === 'error' && (
             <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5">
               <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-rose-300">
-                <AlertTriangle size={13} /> 导入失败
+                <AlertTriangle size={13} /> {t('导入失败')}
               </p>
               <p className="mt-1 text-[11.5px] leading-relaxed text-rose-200/80">{msg}</p>
             </div>
@@ -353,7 +355,7 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
             <div className="flex items-start gap-2 rounded-lg border border-[#232a38] px-3 py-2">
               <ShieldAlert size={13} className="mt-0.5 shrink-0 text-amber-400" />
               <p className="text-[10.5px] leading-relaxed text-mist-400">
-                调试端口开启期间，本机任何程序都能读到该浏览器的 Cookie。用完可点左下角关掉。
+                {t('调试端口开启期间，本机任何程序都能读到该浏览器的 Cookie。用完可点左下角关掉。')}
               </p>
             </div>
           )}
@@ -365,19 +367,19 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
               onClick={closeDebug}
               className="mr-auto flex items-center gap-1 rounded-lg border border-[#232a38] px-3 py-1.5 text-[11.5px] text-mist-400 hover:border-rose-500/40 hover:text-rose-300"
             >
-              <RotateCcw size={11} /> 关闭调试模式
+              <RotateCcw size={11} /> {t('关闭调试模式')}
             </button>
           )}
 
           <button onClick={onClose} className="rounded-lg border border-[#232a38] px-4 py-1.5 text-[12px] text-mist-300">
-            {phase === 'done' ? '完成' : '取消'}
+            {phase === 'done' ? t('完成') : t('取消')}
           </button>
 
           {(phase === 'idle' || phase === 'error') && (
             <>
               {phase === 'error' && (
                 <button onClick={check} className="flex items-center gap-1 rounded-lg border border-[#232a38] px-4 py-1.5 text-[12px] text-mist-300">
-                  <RefreshCw size={11} /> 重新检查
+                  <RefreshCw size={11} /> {t('重新检查')}
                 </button>
               )}
               <button
@@ -387,8 +389,8 @@ export default function ChromeImportModal({ open, onClose, onDone }) {
               >
                 <Zap size={12} />
                 {source === 'port'
-                  ? '连接并导入'
-                  : portReady ? '立即读取并导入' : '重启 Chrome 并导入'}
+                  ? t('连接并导入')
+                  : portReady ? t('立即读取并导入') : t('重启 Chrome 并导入')}
               </button>
             </>
           )}

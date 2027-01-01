@@ -65,7 +65,26 @@ with tempfile.TemporaryDirectory(prefix='muse-media-test-', dir=Path.home(), ign
   engine._normalize_image=lambda _:('', 'image/png')
   try:engine._attach_image('bad-reference'); rejected=False
   except module.MuseGenerationError:rejected=True
-  result={'upload_only_accepted':len(upload)>0,'result_sources':[a['src'] for a in atts], 'extract_b64':extracted.get('b64'),'stale_selected':selected['src'],'video_selected':video['vSrc'],'fallback_video_rejected':fallback_video_rejected,'tid_video_cover_rejected':tid_video_cover_rejected,'global_download_clicked':global_click,'invalid_reference_rejected':rejected,'multi_reference_uploaded':multi_reference_uploaded,'outside_remove_ignored':outside_remove_ignored}
+  # Muse mascot / charm videos in agent bubbles must be ignored, while real presentation-video is kept.
+  page.js('''document.body.innerHTML=`
+    <div class="hatch-agent-bubble-bg">
+      <div><video loop src="https://example.com/loop.mp4"></video></div>
+      <div class="hatch-muse-charm-media"><video src="https://example.com/charm.mp4"></video></div>
+    </div>`;''')
+  mascot_ignored=len(module.MuseEngine.attachments(engine))==0
+  page.js('''document.body.innerHTML=`
+    <div class="group/msg">
+      <div class="charm-wrapper">
+        <div data-testid="hatch-chat-attachment-presentation-video">
+          <video src="blob:https://muse.ai/real-clip"></video>
+        </div>
+      </div>
+    </div>`;''')
+  pres_atts=module.MuseEngine.attachments(engine)
+  mascot_ignored=mascot_ignored and len(pres_atts)==1 and pres_atts[0].get('vSrc')=='blob:https://muse.ai/real-clip'
+  mascot_blob_ignored=engine._is_ignored_mascot_video({'tid':'agent-media','w':480,'h':480},b'x'*161763,'video')
+  real_video_kept=not engine._is_ignored_mascot_video({'tid':'hatch-chat-attachment-presentation-video','w':720,'h':1280},b'x'*161763,'video')
+  result={'upload_only_accepted':len(upload)>0,'result_sources':[a['src'] for a in atts], 'extract_b64':extracted.get('b64'),'stale_selected':selected['src'],'video_selected':video['vSrc'],'fallback_video_rejected':fallback_video_rejected,'tid_video_cover_rejected':tid_video_cover_rejected,'global_download_clicked':global_click,'invalid_reference_rejected':rejected,'multi_reference_uploaded':multi_reference_uploaded,'outside_remove_ignored':outside_remove_ignored,'mascot_ignored':mascot_ignored,'mascot_blob_ignored':mascot_blob_ignored,'real_video_kept':real_video_kept}
   print(json.dumps(result,sort_keys=True))
   if '--observe' not in sys.argv:
    assert not result['upload_only_accepted']
@@ -75,7 +94,8 @@ with tempfile.TemporaryDirectory(prefix='muse-media-test-', dir=Path.home(), ign
    assert result['video_selected']=='clip.mp4'
    assert result['fallback_video_rejected']
    assert result['tid_video_cover_rejected']
+   assert mascot_ignored and mascot_blob_ignored and real_video_kept
    assert not global_click and rejected and multi_reference_uploaded==2 and outside_remove_ignored==1
-   print('PASS: input preview excluded; exact selected bytes; all old sources ignored; video retained; crossmodal fallback rejected; tid-video cover rejected; scoped download; multi-reference upload; upload failure closed')
+   print('PASS: input preview excluded; exact selected bytes; all old sources ignored; video retained; crossmodal fallback rejected; tid-video cover rejected; mascot ignored; scoped download; multi-reference upload; upload failure closed')
  finally:
   engine.stop()

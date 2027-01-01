@@ -10,7 +10,8 @@ import { useAuth } from '../store/auth.jsx';
 import { useToast, Modal } from '../components/ui.jsx';
 import QueueDrawer from '../components/QueueDrawer.jsx';
 import ParamsPanel, { buildExtra, PARAM_DEFAULTS } from '../components/ParamsPanel.jsx';
-import { SCENES, INSPIRATIONS, FORMULA, inspirationsByScene } from '../data/inspirations.js';
+import { SCENES, INSPIRATIONS, FORMULA, inspirationsByScene, localizeScene, localizeInspiration, localizeFormula } from '../data/inspirations.js';
+import { useT } from '../i18n';
 
 const STORE_KEY = 'xm_projects';
 
@@ -18,6 +19,7 @@ export default function Create() {
   const { user, refresh } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
+  const t = useT();
 
   const [projects, setProjects] = useState(() => {
     try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; }
@@ -55,17 +57,17 @@ export default function Create() {
   }, [projects]);
 
   const addProject = () => {
-    const name = window.prompt('请输入项目名称（必填）', '');
+    const name = window.prompt(t('请输入项目名称（必填）'), '');
     if (!name?.trim()) return;
     const p = { id: 'p_' + Date.now(), name: name.trim(), createdAt: Date.now() };
     setProjects((list) => [p, ...list]);
     setActive(p.id);
-    toast('项目已创建', 'ok');
+    toast(t('项目已创建'), 'ok');
   };
 
   const removeProject = (e, id) => {
     e.stopPropagation();
-    if (!window.confirm('确认删除这个项目？')) return;
+    if (!window.confirm(t('确认删除这个项目？'))) return;
     setProjects((list) => list.filter((p) => p.id !== id));
     if (active === id) setActive(null);
   };
@@ -125,10 +127,10 @@ export default function Create() {
     // 视频限制：上游单素材 40MB、时长 120 秒
     for (const f of list) {
       if (f.type.startsWith('video/') && f.size > 40 * 1024 * 1024) {
-        return toast(`视频「${f.name}」超过 40MB，请压缩后再上传`, 'error');
+        return toast(t('视频「{name}」超过 40MB，请压缩后再上传', { name: f.name }), 'error');
       }
     }
-    if (refs.length + list.length > MAX_REFS) return toast(`最多 ${MAX_REFS} 个参考素材`, 'error');
+    if (refs.length + list.length > MAX_REFS) return toast(t('最多 {n} 个参考素材', { n: MAX_REFS }), 'error');
 
     setUploading(true);
     try {
@@ -138,7 +140,7 @@ export default function Create() {
         kind: String(f.mime || '').startsWith('video/') ? 'video' : 'image',
       }));
       setRefs((r) => [...r, ...withType].slice(0, MAX_REFS));
-      toast('参考素材已上传', 'ok');
+      toast(t('参考素材已上传'), 'ok');
     } catch (e) {
       toast(e.message, 'error');
     } finally {
@@ -149,8 +151,8 @@ export default function Create() {
 
   /* ---------- 生成 ---------- */
   const generate = async () => {
-    if (prompt.trim().length < 2) return toast('请先输入提示词并选择模型', 'error');
-    if ((user?.credits ?? 0) < cost) return toast(`积分不足，本次需要 ${cost}`, 'error');
+    if (prompt.trim().length < 2) return toast(t('请先输入提示词并选择模型'), 'error');
+    if ((user?.credits ?? 0) < cost) return toast(t('积分不足，本次需要 {cost}', { cost }), 'error');
     setBusy(true);
     try {
       await api.createVideo({
@@ -164,7 +166,7 @@ export default function Create() {
       setRefs([]);
       await loadJobs();
       refresh();
-      toast('任务已加入队列', 'ok');
+      toast(t('任务已加入队列'), 'ok');
     } catch (e) {
       toast(e.message, 'error');
     } finally {
@@ -179,12 +181,12 @@ export default function Create() {
 
   const clearFailed = async () => {
     const failed = jobs.filter((j) => j.status === 'failed');
-    if (!failed.length) return toast('没有失败的任务', 'error');
-    if (!confirm(`清除 ${failed.length} 条失败任务？`)) return;
+    if (!failed.length) return toast(t('没有失败的任务'), 'error');
+    if (!confirm(t('清除 {n} 条失败任务？', { n: failed.length }))) return;
     try {
       await Promise.all(failed.map((j) => api.deleteJob(j.id)));
       setJobs((l) => l.filter((j) => j.status !== 'failed'));
-      toast('已清理失败任务', 'ok');
+      toast(t('已清理失败任务'), 'ok');
     } catch (e) {
       toast(e.message, 'error');
     }
@@ -205,7 +207,7 @@ export default function Create() {
             onChange={(e) => setActive(e.target.value || null)}
             className="cursor-pointer appearance-none bg-transparent pr-5 text-[14px] font-medium text-white outline-none"
           >
-            <option value="" className="bg-ink-800">全部作品</option>
+            <option value="" className="bg-ink-800">{t('全部作品')}</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id} className="bg-ink-800">{p.name}</option>
             ))}
@@ -235,17 +237,17 @@ export default function Create() {
           ))}
           <button
             onClick={addProject}
-            title="新建项目"
+            title={t('新建项目')}
             className="flex shrink-0 items-center gap-1 rounded-xl border border-dashed border-white/10 px-3 py-1.5 text-[12.5px] text-mist-400 transition hover:border-brand-400/50 hover:text-brand-300"
           >
-            <Plus size={13} /> 新建
+            <Plus size={13} /> {t('新建')}
           </button>
         </div>
 
         <div className="ml-auto flex items-center gap-3">
           <button
             onClick={() => nav('/accounts')}
-            title={summary?.usable ? `可用账号 ${summary.usable}/${summary.total}` : '还没有可用账号，点这里导入'}
+            title={summary?.usable ? t('可用账号 {usable}/{total}', { usable: summary.usable, total: summary.total }) : t('还没有可用账号，点这里导入')}
             className={clsx(
               'flex items-center gap-3 rounded-2xl border px-3.5 py-2 transition',
               summary?.usable
@@ -258,7 +260,7 @@ export default function Create() {
                 <Users size={14} className="text-mist-300" />
                 <div className="text-left">
                   <p className="text-[11.5px] text-mist-200">
-                    {summary.usable} 账号 · 剩 {summary.weeklyLeftPct ?? '—'}%
+                    {t('{usable} 账号 · 剩 {pct}%', { usable: summary.usable, pct: summary.weeklyLeftPct ?? '—' })}
                   </p>
                   <div className="mt-1 h-1 w-28 overflow-hidden rounded-full bg-white/[0.06]">
                     <div
@@ -271,14 +273,14 @@ export default function Create() {
             ) : (
               <>
                 <AlertTriangle size={13} className="text-amber-400" />
-                <span className="text-[12px] text-amber-300">未接账号</span>
+                <span className="text-[12px] text-amber-300">{t('未接账号')}</span>
               </>
             )}
           </button>
-          <button onClick={loadJobs} title="刷新" className="grid h-9 w-9 place-items-center rounded-xl text-mist-400 transition hover:bg-white/5 hover:text-brand-300">
+          <button onClick={loadJobs} title={t('刷新')} className="grid h-9 w-9 place-items-center rounded-xl text-mist-400 transition hover:bg-white/5 hover:text-brand-300">
             <RefreshCw size={15} />
           </button>
-          <button onClick={() => setQueueOpen(true)} title="队列" className="relative grid h-9 w-9 place-items-center rounded-xl text-mist-400 transition hover:bg-white/5 hover:text-white">
+          <button onClick={() => setQueueOpen(true)} title={t('队列')} className="relative grid h-9 w-9 place-items-center rounded-xl text-mist-400 transition hover:bg-white/5 hover:text-white">
             <Bell size={16} />
             {running > 0 && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-brand-400 pulse-dot" />}
           </button>
@@ -289,7 +291,7 @@ export default function Create() {
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4 pt-4">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h2 className="text-[14px] font-medium text-white">{activeProject?.name || '全部作品'}</h2>
+            <h2 className="text-[14px] font-medium text-white">{activeProject?.name || t('全部作品')}</h2>
             <span className="text-[12px] text-mist-400">{shown.length}</span>
           </div>
           <div className="flex items-center gap-2">
@@ -299,14 +301,14 @@ export default function Create() {
                 ['inspire', '灵感'],
               ].map(([k, label]) => (
                 <button key={k} onClick={() => setView(k)} className={clsx(view === k && 'on')} style={{ minWidth: 0, padding: '4px 12px', fontSize: 12 }}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
             <div className="seg">
               {[['all', '全部'], ['done', '已完成']].map(([k, label]) => (
                 <button key={k} onClick={() => setFilter(k)} className={clsx(filter === k && 'on')} style={{ minWidth: 0, padding: '4px 12px', fontSize: 12 }}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -314,7 +316,7 @@ export default function Create() {
               onClick={clearFailed}
               className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[12px] text-mist-400 transition hover:bg-white/5 hover:text-rose-400"
             >
-              <Trash2 size={12} /> 清除失败
+              <Trash2 size={12} /> {t('清除失败')}
             </button>
           </div>
         </div>
@@ -323,92 +325,101 @@ export default function Create() {
           <div className="mx-auto max-w-[1180px] pb-6">
             {/* 场景卡片 */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {SCENES.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => setScene(s.id)}
-                  className={clsx(
-                    'group relative overflow-hidden rounded-2xl border p-3.5 text-left transition',
-                    scene === s.id
-                      ? 'border-brand-400/60 bg-brand-500/[0.08]'
-                      : 'border-white/[0.07] hover:border-white/15'
-                  )}
-                >
-                  <div className={clsx('pointer-events-none absolute inset-0 bg-gradient-to-br opacity-60', s.grad)} />
-                  <div className="relative">
-                    <p className="text-[13px] font-medium text-white">{s.title}</p>
-                    <p className="mt-1 text-[10.5px] leading-snug text-mist-400">{s.desc}</p>
-                  </div>
-                </button>
-              ))}
+              {SCENES.map((raw) => {
+                const s = localizeScene(raw);
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => setScene(s.id)}
+                    className={clsx(
+                      'group relative overflow-hidden rounded-2xl border p-3.5 text-left transition',
+                      scene === s.id
+                        ? 'border-brand-400/60 bg-brand-500/[0.08]'
+                        : 'border-white/[0.07] hover:border-white/15'
+                    )}
+                  >
+                    <div className={clsx('pointer-events-none absolute inset-0 bg-gradient-to-br opacity-60', s.grad)} />
+                    <div className="relative">
+                      <p className="text-[13px] font-medium text-white">{s.title}</p>
+                      <p className="mt-1 text-[10.5px] leading-snug text-mist-400">{s.desc}</p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
             {/* 灵感库 */}
             <div className="mt-7">
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-[13px] font-medium text-mist-200">
-                  灵感
+                  {t('灵感')}
                   <span className="ml-1.5 text-[11px] font-normal text-ink-500">
-                    {inspirationsByScene(scene).length} 个真实案例
+                    {t('{n} 个真实案例', { n: inspirationsByScene(scene).length })}
                   </span>
                 </h3>
                 <button
                   onClick={() => setShowFormula((v) => !v)}
                   className="flex items-center gap-1 text-[11.5px] text-brand-400 hover:text-brand-300"
                 >
-                  <Sparkles size={11} /> 镜头简报公式 {showFormula ? '收起' : '展开'}
+                  <Sparkles size={11} /> {t('镜头简报公式')} {showFormula ? t('收起') : t('展开')}
                 </button>
               </div>
 
-              {showFormula && (
-                <div className="mb-4 rounded-2xl border border-brand-500/25 bg-brand-500/[0.05] p-4">
-                  <pre className="whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 font-mono text-[10.5px] leading-relaxed text-mist-300">
-{FORMULA.pattern}
-                  </pre>
-                  <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
-                    {FORMULA.rules.map((r) => (
-                      <p key={r.k} className="text-[11px] leading-relaxed text-mist-400">
-                        <b className="text-mist-200">{r.k}</b> · {r.v}
-                      </p>
-                    ))}
-                  </div>
-                  <p className="mt-2.5 text-[10px] text-ink-500">
-                    来源：Awesome-muse-video-prompts-and-skills（CC BY 4.0 编辑文本）
-                  </p>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {inspirationsByScene(scene).map((it) => (
-                  <button
-                    key={it.id}
-                    onClick={() => {
-                      setPrompt(it.prompt);
-                      setDuration([5, 8, 10].includes(it.duration) ? it.duration : 5);
-                      setSize(it.size === '9:16' ? '9:16' : '16:9');
-                      toast(`已填入「${it.title}」`, 'ok');
-                    }}
-                    className="group flex flex-col rounded-2xl border border-white/[0.07] bg-white/[0.015] p-3.5 text-left transition hover:border-brand-400/40 hover:bg-white/[0.03]"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-[13px] font-medium text-mist-100 group-hover:text-white">{it.title}</p>
-                      <span className="shrink-0 rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-mist-400">
-                        {it.duration}s · {it.size}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-mist-400">
-                      {it.prompt}
-                    </p>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1">
-                      {it.tags.map((t) => (
-                        <span key={t} className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[9.5px] text-mist-400">
-                          {t}
-                        </span>
+              {showFormula && (() => {
+                const formula = localizeFormula(FORMULA);
+                return (
+                  <div className="mb-4 rounded-2xl border border-brand-500/25 bg-brand-500/[0.05] p-4">
+                    <pre className="whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 font-mono text-[10.5px] leading-relaxed text-mist-300">
+{formula.pattern}
+                    </pre>
+                    <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                      {formula.rules.map((r) => (
+                        <p key={r.k} className="text-[11px] leading-relaxed text-mist-400">
+                          <b className="text-mist-200">{r.k}</b> · {r.v}
+                        </p>
                       ))}
                     </div>
-                    <p className="mt-2 truncate text-[9.5px] text-ink-500">{it.source}</p>
-                  </button>
-                ))}
+                    <p className="mt-2.5 text-[10px] text-ink-500">
+                      {t('来源：Awesome-muse-video-prompts-and-skills（CC BY 4.0 编辑文本）')}
+                    </p>
+                  </div>
+                );
+              })()}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {inspirationsByScene(scene).map((raw) => {
+                  const it = localizeInspiration(raw);
+                  return (
+                    <button
+                      key={it.id}
+                      onClick={() => {
+                        setPrompt(it.prompt);
+                        setDuration([5, 8, 10].includes(it.duration) ? it.duration : 5);
+                        setSize(it.size === '9:16' ? '9:16' : '16:9');
+                        toast(t('已填入「{title}」', { title: it.title }), 'ok');
+                      }}
+                      className="group flex flex-col rounded-2xl border border-white/[0.07] bg-white/[0.015] p-3.5 text-left transition hover:border-brand-400/40 hover:bg-white/[0.03]"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-[13px] font-medium text-mist-100 group-hover:text-white">{it.title}</p>
+                        <span className="shrink-0 rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-mist-400">
+                          {it.duration}s · {it.size}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-mist-400">
+                        {it.prompt}
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1">
+                        {it.tags.map((tag) => (
+                          <span key={tag} className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[9.5px] text-mist-400">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mt-2 truncate text-[9.5px] text-ink-500">{it.source}</p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -437,7 +448,7 @@ export default function Create() {
                   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) generate();
                 }}
                 rows={3}
-                placeholder="描述视频内容，风格，或参考画面…（Ctrl+Enter 生成）"
+                placeholder={t('描述视频内容，风格，或参考画面…（Ctrl+Enter 生成）')}
                 className="block w-full resize-none bg-transparent px-3.5 py-3 text-[13px] leading-relaxed text-mist-100 outline-none placeholder:text-mist-400/70"
               />
               <span className="pointer-events-none absolute bottom-2 right-3 font-mono text-[10.5px] text-mist-400">
@@ -448,8 +459,8 @@ export default function Create() {
             {/* 参考素材（图片 / 视频） */}
             <div className="lg:w-[44%]">
               <p className="mb-2 text-[12.5px] font-medium text-mist-200">
-                参考素材
-                <span className="ml-1.5 text-[10.5px] font-normal text-mist-400">图片或视频</span>
+                {t('参考素材')}
+                <span className="ml-1.5 text-[10.5px] font-normal text-mist-400">{t('图片或视频')}</span>
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 {refs.map((r) => (
@@ -461,14 +472,14 @@ export default function Create() {
                       <div className="relative h-9 w-12 shrink-0 overflow-hidden rounded-lg bg-black">
                         <video src={r.url} muted className="h-full w-full object-cover" />
                         <span className="absolute bottom-0 right-0 rounded-tl bg-black/70 px-1 text-[8px] text-white">
-                          视频
+                          {t('视频')}
                         </span>
                       </div>
                     ) : (
                       <img src={r.url} alt="" className="h-9 w-12 shrink-0 rounded-lg object-cover" />
                     )}
                     <span className="max-w-[120px] truncate text-[12px] text-mist-200">
-                      @{r.kind === 'video' ? '视频' : '图'} {r.name || r.url.split('/').pop()}
+                      @{r.kind === 'video' ? t('视频') : t('图')} {r.name || r.url.split('/').pop()}
                     </span>
                     <button
                       onClick={() => setRefs((l) => l.filter((x) => x.url !== r.url))}
@@ -481,7 +492,7 @@ export default function Create() {
                 {refs.length < 3 && (
                   <button
                     onClick={() => fileRef.current?.click()}
-                    title="上传参考图片或视频（最多 3 个）"
+                    title={t('上传参考图片或视频（最多 3 个）')}
                     className="grid h-11 w-11 place-items-center rounded-xl border border-white/[0.07] bg-[#0d111c] text-mist-300 transition hover:border-brand-400/50 hover:text-brand-300"
                   >
                     {uploading ? <Loader2 size={15} className="animate-spin" /> : <Plus size={16} />}
@@ -489,9 +500,9 @@ export default function Create() {
                 )}
                 {refs.length === 0 && (
                   <span className="text-[11.5px] leading-relaxed text-mist-400">
-                    可选，最多 3 个（图/视频混放）
+                    {t('可选，最多 3 个（图/视频混放）')}
                     <br />
-                    视频 ≤120 秒、≤40MB；提示词里用 @ 引用
+                    {t('视频 ≤120 秒、≤40MB；提示词里用 @ 引用')}
                   </span>
                 )}
               </div>
@@ -509,7 +520,7 @@ export default function Create() {
           {/* 操作行 */}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
             <div className="flex items-center gap-2.5">
-              <span className="text-[12.5px] text-mist-300">时长</span>
+              <span className="text-[12.5px] text-mist-300">{t('时长')}</span>
               <div className="seg">
                 {[5, 8, 10].map((d) => (
                   <button key={d} onClick={() => setDuration(d)} className={clsx(duration === d && 'on')}>
@@ -520,7 +531,7 @@ export default function Create() {
             </div>
 
             <div className="flex items-center gap-2.5">
-              <span className="text-[12.5px] text-mist-300">比例</span>
+              <span className="text-[12.5px] text-mist-300">{t('比例')}</span>
               <div className="seg">
                 {['16:9', '9:16', '1:1'].map((sz) => (
                   <button key={sz} onClick={() => setSize(sz)} className={clsx(size === sz && 'on')}>
@@ -583,7 +594,7 @@ export default function Create() {
         params={params}
         onChange={setParams}
       />
-      <Modal open={!!preview} onClose={() => setPreview(null)} title="作品详情" width="max-w-2xl">
+      <Modal open={!!preview} onClose={() => setPreview(null)} title={t('作品详情')} width="max-w-2xl">
         {preview && (
           <div className="space-y-3">
             <div className="overflow-hidden rounded-xl bg-black/50">
@@ -595,14 +606,14 @@ export default function Create() {
                 )
               ) : (
                 <div className="grid h-36 place-items-center text-[12.5px] text-mist-400">
-                  {preview.status === 'failed' ? preview.error : '还在生成中'}
+                  {preview.status === 'failed' ? preview.error : t('还在生成中')}
                 </div>
               )}
             </div>
             <p className="text-[13px] leading-relaxed text-mist-200">{preview.prompt}</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-ink-500">
               <span>{preview.params?.duration}s · {preview.params?.size}</span>
-              <span>{preview.cost} 积分</span>
+              <span>{t('{n} 积分', { n: preview.cost })}</span>
               {preview.params?.extra && <span className="truncate">{preview.params.extra}</span>}
               <span>{fmtAgo(preview.createdAt)}</span>
             </div>
@@ -610,25 +621,25 @@ export default function Create() {
               {preview.mediaUrl && (
                 <a href={preview.mediaUrl} download>
                   <button className="rounded-lg border border-[#232a38] px-3.5 py-1.5 text-[12px] text-mist-200 hover:border-brand-500/50 hover:text-white">
-                    下载
+                    {t('下载')}
                   </button>
                 </a>
               )}
               <button
                 onClick={async () => {
-                  if (!confirm('删除这条作品？文件会一起删掉。')) return;
+                  if (!confirm(t('删除这条作品？文件会一起删掉。'))) return;
                   try {
                     await api.deleteJob(preview.id);
                     setJobs((l) => l.filter((x) => x.id !== preview.id));
                     setPreview(null);
-                    toast('已删除', 'ok');
+                    toast(t('已删除'), 'ok');
                   } catch (e) {
                     toast(e.message, 'error');
                   }
                 }}
                 className="rounded-lg border border-rose-500/30 px-3.5 py-1.5 text-[12px] text-rose-300 hover:bg-rose-500/10"
               >
-                删除
+                {t('删除')}
               </button>
             </div>
           </div>
@@ -639,11 +650,12 @@ export default function Create() {
 }
 
 function JobTile({ job, onClick }) {
+  const t = useT();
   const running = ['queued', 'processing'].includes(job.status);
   const failed = job.status === 'failed';
   const done = job.status === 'completed';
   const isVideo = /\.(mp4|webm|mov)/i.test(job.mediaUrl || '');
-  const title = (job.prompt || '未命名').split(/[：:，,。]/)[0].slice(0, 18);
+  const title = (job.prompt || t('未命名')).split(/[：:，,。]/)[0].slice(0, 18);
 
   return (
     <button

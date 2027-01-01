@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Sparkles, Workflow, KeyRound, LogOut } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../store/auth.jsx';
+import { useT, LangSwitcher } from '../i18n';
 
 /** 侧栏只保留三个入口：快捷创作 / 无限画布 / muse 导入 */
 const NAV = [
@@ -12,6 +13,7 @@ const NAV = [
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const t = useT();
   const nav = useNavigate();
   const initial = (user?.name || user?.email || '?').slice(0, 1).toUpperCase();
 
@@ -29,20 +31,21 @@ export default function Layout() {
 
         <nav className="mt-8 flex w-full flex-col items-center gap-1.5 px-2">
           {NAV.map((item) => (
-            <NavItem key={item.to} {...item} />
+            <NavItem key={item.to} {...item} label={t(item.label)} />
           ))}
         </nav>
 
         <div className="mt-auto flex flex-col items-center gap-2">
+          <LangSwitcher compact />
           <span
-            title={`${user?.name || '未命名'} · ${user?.email || ''}`}
+            title={`${user?.name || t('未命名')} · ${user?.email || ''}`}
             className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-[#161c2c] text-[12px] font-semibold text-mist-100"
           >
             {initial}
           </span>
           <button
             onClick={logout}
-            title="退出登录"
+            title={t('退出登录')}
             className="grid h-8 w-8 place-items-center rounded-lg text-mist-400 transition hover:bg-white/5 hover:text-rose-400"
           >
             <LogOut size={14} />
