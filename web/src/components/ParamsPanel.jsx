@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, RotateCcw, Sliders, Dices, Save } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useToast } from './ui.jsx';
+import { useT } from '../i18n';
 
 const DEFAULTS = {
   stylize: 100,
@@ -38,6 +39,7 @@ export function buildExtra(params) {
 
 export default function ParamsPanel({ open, onClose, params, onChange }) {
   const toast = useToast();
+  const t = useT();
   const [draft, setDraft] = useState(params || DEFAULTS);
 
   if (!open) return null;
@@ -49,7 +51,7 @@ export default function ParamsPanel({ open, onClose, params, onChange }) {
 
   const reset = () => {
     setDraft({ ...DEFAULTS });
-    toast('已恢复默认参数', 'ok');
+    toast(t('已恢复默认参数'), 'ok');
   };
 
   const randomSeed = () => {
@@ -58,7 +60,7 @@ export default function ParamsPanel({ open, onClose, params, onChange }) {
 
   const apply = () => {
     onChange(draft);
-    toast('参数已应用', 'ok');
+    toast(t('参数已应用'), 'ok');
     onClose();
   };
 
@@ -68,11 +70,11 @@ export default function ParamsPanel({ open, onClose, params, onChange }) {
       <div className="relative w-full max-w-lg rounded-2xl border border-[#1e2432] bg-ink-850 shadow-2xl fade-in">
         <div className="flex items-center justify-between border-b border-[#1e2432] px-5 py-3.5">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold text-white">
-            <Sliders size={15} className="text-brand-400" /> 参数调整
+            <Sliders size={15} className="text-brand-400" /> {t('参数调整')}
           </h3>
           <div className="flex items-center gap-1">
             <button onClick={reset} className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-mist-400 hover:bg-ink-700 hover:text-white">
-              <RotateCcw size={11} /> 恢复默认
+              <RotateCcw size={11} /> {t('恢复默认')}
             </button>
             <button onClick={onClose} className="rounded-lg p-1.5 text-mist-400 hover:bg-ink-700 hover:text-white">
               <X size={15} />
@@ -84,9 +86,9 @@ export default function ParamsPanel({ open, onClose, params, onChange }) {
           {PARAM_SPECS.map((spec) => (
             <div key={spec.key}>
               <div className="mb-1 flex items-baseline justify-between">
-                <label className="text-[12px] text-mist-200">{spec.label}</label>
+                <label className="text-[12px] text-mist-200">{t(spec.label)}</label>
                 <span className="font-mono text-[11px] text-brand-300">
-                  {draft[spec.key] === '' ? '默认' : draft[spec.key]}
+                  {draft[spec.key] === '' ? t('默认') : draft[spec.key]}
                 </span>
               </div>
               <input
@@ -98,39 +100,39 @@ export default function ParamsPanel({ open, onClose, params, onChange }) {
                 onChange={set(spec.key)}
                 className="h-1 w-full cursor-pointer appearance-none rounded-full bg-[#232a38] accent-brand-500"
               />
-              <p className="mt-1 text-[10px] text-ink-500">{spec.hint}</p>
+              <p className="mt-1 text-[10px] text-ink-500">{t(spec.hint)}</p>
             </div>
           ))}
 
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label className="text-[12px] text-mist-200">种子 Seed</label>
+              <label className="text-[12px] text-mist-200">{t('种子 Seed')}</label>
               <button onClick={randomSeed} className="flex items-center gap-1 text-[10.5px] text-brand-400 hover:text-brand-300">
-                <Dices size={10} /> 随机
+                <Dices size={10} /> {t('随机')}
               </button>
             </div>
             <input
               value={draft.seed}
               onChange={(e) => setDraft((d) => ({ ...d, seed: e.target.value.replace(/\D/g, '') }))}
-              placeholder="留空为随机"
+              placeholder={t('留空为随机')}
               className="h-9 w-full rounded-lg border border-[#1e2432] bg-ink-900 px-3 font-mono text-[12px] text-mist-100 outline-none focus:border-brand-500/50"
             />
           </div>
 
           <div className="rounded-lg border border-[#1e2432] bg-ink-900/60 px-3 py-2">
             <p className="text-[10px] text-mist-400">
-              将作为附加参数传给上游：
-              <span className="ml-1 font-mono text-brand-300">{buildExtra(draft) || '（无）'}</span>
+              {t('将作为附加参数传给上游：')}
+              <span className="ml-1 font-mono text-brand-300">{buildExtra(draft) || t('（无）')}</span>
             </p>
           </div>
         </div>
 
         <div className="flex justify-end gap-2 border-t border-[#1e2432] px-5 py-3">
           <button onClick={onClose} className="rounded-lg border border-[#232a38] px-4 py-1.5 text-[12px] text-mist-300">
-            取消
+            {t('取消')}
           </button>
           <button onClick={apply} className="flex items-center gap-1.5 rounded-lg brand-gradient px-4 py-1.5 text-[12px] font-medium text-white">
-            <Save size={12} /> 应用
+            <Save size={12} /> {t('应用')}
           </button>
         </div>
       </div>

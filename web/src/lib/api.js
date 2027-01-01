@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 const TOKEN_KEY = 'muse_studio_token';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY) || '';
@@ -19,8 +21,8 @@ async function request(path, { method = 'GET', body, form } = {}) {
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
   if (!res.ok) {
-    const msg = data?.error || data?.detail || `请求失败 (${res.status})`;
-    const err = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    const msg = data?.error || data?.detail || t('请求失败 ({status})', { status: res.status });
+    const err = new Error(typeof msg === 'string' ? t(msg) : JSON.stringify(msg));
     err.status = res.status;
     err.data = data;
     throw err;
@@ -125,10 +127,10 @@ export const fmtTime = (ts) => {
 export const fmtAgo = (ts) => {
   if (!ts) return '—';
   const s = Math.floor((Date.now() - ts) / 1000);
-  if (s < 60) return '刚刚';
-  if (s < 3600) return `${Math.floor(s / 60)} 分钟前`;
-  if (s < 86400) return `${Math.floor(s / 3600)} 小时前`;
-  return `${Math.floor(s / 86400)} 天前`;
+  if (s < 60) return t('刚刚');
+  if (s < 3600) return t('{n} 分钟前', { n: Math.floor(s / 60) });
+  if (s < 86400) return t('{n} 小时前', { n: Math.floor(s / 3600) });
+  return t('{n} 天前', { n: Math.floor(s / 86400) });
 };
 
 export const fmtBytes = (n) => {

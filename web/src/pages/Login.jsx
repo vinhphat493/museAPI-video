@@ -4,14 +4,17 @@ import { Sparkles, ArrowRight, Gift, Zap, Film, Layers } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../store/auth.jsx';
 import { Button, Field, Input, useToast } from '../components/ui.jsx';
+import { useT, LangSwitcher } from '../i18n';
 
-const HIGHLIGHTS = [
+const HIGHLIGHTS_SRC = [
   { icon: Film, title: '文生视频 · 图生视频', desc: '一句话出 5–10 秒成片，首尾帧与参考图都能喂' },
   { icon: Layers, title: '无限画布 · 节点工作流', desc: '拖拽节点串起生成流程，自动保存不用管' },
   { icon: Zap, title: '账号池 · 自动调度', desc: '多账号轮转与续期，失败自动退还积分' },
 ];
 
 export default function Login() {
+  const t = useT();
+  const HIGHLIGHTS = HIGHLIGHTS_SRC.map((h) => ({ ...h, title: t(h.title), desc: t(h.desc) }));
   const { login, register } = useAuth();
   const toast = useToast();
   const [params] = useSearchParams();
@@ -30,10 +33,10 @@ export default function Login() {
     try {
       if (mode === 'login') {
         await login(form.email.trim(), form.password);
-        toast('欢迎回来', 'ok');
+        toast(t('欢迎回来'), 'ok');
       } else {
         await register(form.email.trim(), form.password, form.name.trim() || undefined, ref || undefined);
-        toast(ref ? '注册成功，受邀奖励已到账' : '注册成功，已赠送积分', 'ok');
+        toast(t(ref ? '注册成功，受邀奖励已到账' : '注册成功，已赠送积分'), 'ok');
       }
     } catch (ex) {
       setErr(ex.message);
@@ -54,11 +57,11 @@ export default function Login() {
           </div>
 
           <h1 className="mt-6 text-[30px] font-semibold leading-tight tracking-tight text-white">
-            把一句话<br />
-            变成<span className="brand-text"> 能用的片子</span>
+            {t('把一句话')}<br />
+            {t('变成')}<span className="brand-text"> {t('能用的片子')}</span>
           </h1>
           <p className="mt-3 max-w-md text-[13px] leading-relaxed text-mist-400">
-            把 muse.ai 的账号能力封装成创作平台，视频生成、无限画布与账号池一体化。
+            {t('把 muse.ai 的账号能力封装成创作平台，视频生成、无限画布与账号池一体化。')}
           </p>
 
           <div className="mt-8 space-y-3">
@@ -81,7 +84,8 @@ export default function Login() {
         </div>
 
         {/* ---------------- 右：表单 ---------------- */}
-        <div className="w-full">
+        <div className="relative w-full">
+          <div className="absolute -top-12 right-0 lg:-top-14"><LangSwitcher /></div>
           {/* 移动端 logo */}
           <div className="mb-7 flex items-baseline justify-center gap-1 lg:hidden">
             <span className="font-display text-[24px] font-extrabold italic text-white">Muse</span>
@@ -92,8 +96,8 @@ export default function Login() {
           <div className="rounded-2xl border border-[#1a2030] bg-[#0b0f17]/80 p-6 backdrop-blur-xl">
             <div className="mb-5 flex rounded-xl bg-ink-900 p-1">
               {[
-                ['login', '登录'],
-                ['register', '注册'],
+                ['login', t('登录')],
+                ['register', t('注册')],
               ].map(([k, label]) => (
                 <button
                   key={k}
@@ -111,17 +115,17 @@ export default function Login() {
             <form onSubmit={submit} className="space-y-3.5">
               {ref && (
                 <div className="flex items-center gap-2 rounded-lg border border-brand-500/30 bg-brand-500/10 px-3 py-2 text-[11.5px] text-brand-300">
-                  <Gift size={13} /> 你被邀请注册，完成后双方各得 50 积分
+                  <Gift size={13} /> {t('你被邀请注册，完成后双方各得 50 积分')}
                 </div>
               )}
 
               {mode === 'register' && (
-                <Field label="昵称">
-                  <Input value={form.name} onChange={set('name')} placeholder="随便起个名字" />
+                <Field label={t('昵称')}>
+                  <Input value={form.name} onChange={set('name')} placeholder={t('随便起个名字')} />
                 </Field>
               )}
 
-              <Field label="邮箱">
+              <Field label={t('邮箱')}>
                 <Input
                   type="email"
                   required
@@ -132,13 +136,13 @@ export default function Login() {
                 />
               </Field>
 
-              <Field label="密码" hint={mode === 'register' ? '至少 6 位' : undefined}>
+              <Field label={t('密码')} hint={mode === 'register' ? t('至少 6 位') : undefined}>
                 <Input
                   type="password"
                   required
                   value={form.password}
                   onChange={set('password')}
-                  placeholder={mode === 'register' ? '至少 6 位' : '输入密码'}
+                  placeholder={mode === 'register' ? t('至少 6 位') : t('输入密码')}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 />
               </Field>
@@ -150,13 +154,13 @@ export default function Login() {
               )}
 
               <Button type="submit" size="lg" loading={loading} className="w-full">
-                {mode === 'login' ? '进入工作台' : '注册并开始'}
+                {mode === 'login' ? t('进入工作台') : t('注册并开始')}
                 {!loading && <ArrowRight size={16} />}
               </Button>
             </form>
 
             <p className="mt-4 flex items-center justify-center gap-1.5 text-[10.5px] text-ink-500">
-              <Sparkles size={11} /> 首次使用请先在「账号管理」绑定 muse.ai 账号
+              <Sparkles size={11} /> {t('首次使用请先在「账号管理」绑定 muse.ai 账号')}
             </p>
           </div>
         </div>

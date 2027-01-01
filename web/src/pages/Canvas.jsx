@@ -7,6 +7,7 @@ import { clsx } from 'clsx';
 import { api } from '../lib/api.js';
 import { useAuth } from '../store/auth.jsx';
 import { useToast } from '../components/ui.jsx';
+import { useT } from '../i18n';
 
 const STORE_KEY = 'xm_canvas_v1';
 
@@ -16,6 +17,11 @@ const nodeH = (n) => (n.type === 'text' ? 150 : 210);
 
 let seq = 1;
 const newId = () => `n_${Date.now().toString(36)}_${seq++}`;
+
+// 默认节点文案（中文 key，显示时翻译）
+const DEFAULT_TEXTS = new Set([
+  '输入或从下方输入区写入', '双击输入或从下方输入区写入', '文本1', '文本', '图片', '视频',
+]);
 
 const defaultDoc = () => ({
   nodes: [
@@ -34,6 +40,9 @@ const defaultDoc = () => ({
 export default function Canvas() {
   const { user, refresh } = useAuth();
   const toast = useToast();
+  const t = useT();
+  // 默认节点的文案以中文 key 存储（避免语言切换后残留旧语言），渲染时再翻译；用户自己输入的文本原样显示
+  const disp = (s) => (DEFAULT_TEXTS.has(s) ? t(s) : s);
 
   const [doc, setDoc] = useState(() => {
     try {
@@ -245,8 +254,8 @@ export default function Canvas() {
 
   /* ---------------- 生成 ---------------- */
   const generate = async () => {
-    if (prompt.trim().length < 2) return toast('请先输入文本内容', 'error');
-    if ((user?.credits ?? 0) < 10 + 2 * duration) return toast('积分不足', 'error');
+    if (prompt.trim().length < 2) return toast(t('请先输入文本内容'), 'error');
+    if ((user?.credits ?? 0) < 10 + 2 * duration) return toast(t('积分不足'), 'error');
 
     const bound = selected.length === 1 ? doc.nodes.find((n) => n.id === selected[0]) : null;
     setBusy(true);
@@ -276,10 +285,10 @@ export default function Canvas() {
       }));
       setSelected([node.id]);
       setPrompt('');
-      toast('节点已提交生成', 'ok');
+      toast(t('节点已提交生成'), 'ok');
       refresh();
     } catch (e) {
-      toast(e.message, 'error');
+      toast(t(e.message), 'error');
     } finally {
       setBusy(false);
     }
@@ -336,14 +345,14 @@ export default function Canvas() {
       <div className="flex shrink-0 items-center justify-between gap-4 px-7 pb-3 pt-5">
         <div>
           <h1 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight text-white">
-            无限画布
+            {t('无限画布')}
             <span className="h-2 w-2 rounded-full bg-brand-400 shadow-[0_0_8px_rgba(79,227,193,.8)]" />
           </h1>
-          <p className="mt-1 text-[12.5px] text-mist-400">在无限画布中自由组织创意与生成视频</p>
+          <p className="mt-1 text-[12.5px] text-mist-400">{t('在无限画布中自由组织创意与生成视频')}</p>
         </div>
         <span className="flex items-center gap-1.5 text-[11.5px] text-mist-400">
           <span className={clsx('h-1.5 w-1.5 rounded-full', saved ? 'bg-brand-400' : 'bg-mist-400')} />
-          {saved ? '已自动保存' : '保存中…'}
+          {saved ? t('已自动保存') : t('保存中…')}
         </span>
       </div>
 
@@ -392,12 +401,12 @@ export default function Canvas() {
             {doc.nodes.map((n) => (
               <CanvasNode
                 key={n.id}
-                node={n}
+                node={{ ...n, label: disp(n.label), text: disp(n.text) }}
                 active={selected.includes(n.id)}
                 onMouseDown={(e) => onNodeDown(e, n)}
                 onDoubleClick={() => {
-                  const t = window.prompt('节点文本', n.text || '');
-                  if (t != null) setDoc((d) => ({ ...d, nodes: d.nodes.map((x) => x.id === n.id ? { ...x, text: t } : x) }));
+                  const val = window.prompt(t('节点文本'), disp(n.text || ''));
+                  if (val != null) setDoc((d) => ({ ...d, nodes: d.nodes.map((x) => x.id === n.id ? { ...x, text: val } : x) }));
                 }}
               />
             ))}
@@ -406,29 +415,29 @@ export default function Canvas() {
 
         {/* 顶部工具栏 */}
         <div className="absolute left-4 top-4 z-20 flex items-center gap-1 rounded-2xl border border-white/[0.07] bg-[#121726]/90 p-1.5 shadow-xl backdrop-blur">
-          <ToolBtn icon={MousePointer2} active={tool === 'select'} onClick={() => setTool('select')} title="选择 (V)" />
-          <ToolBtn icon={Hand} active={tool === 'hand'} onClick={() => setTool('hand')} title="抓手 (H)" />
+          <ToolBtn icon={MousePointer2} active={tool === 'select'} onClick={() => setTool('select')} title={t('选择 (V)')} />
+          <ToolBtn icon={Hand} active={tool === 'hand'} onClick={() => setTool('hand')} title={t('抓手 (H)')} />
           <Sep />
-          <ToolBtn icon={Type} onClick={() => addNode('text')} title="新建文本节点" />
-          <ToolBtn icon={ImageIcon} onClick={() => addNode('image')} title="新建图片节点" />
-          <ToolBtn icon={Video} onClick={() => addNode('video')} title="新建视频节点" />
+          <ToolBtn icon={Type} onClick={() => addNode('text')} title={t('新建文本节点')} />
+          <ToolBtn icon={ImageIcon} onClick={() => addNode('image')} title={t('新建图片节点')} />
+          <ToolBtn icon={Video} onClick={() => addNode('video')} title={t('新建视频节点')} />
           <Sep />
-          <ToolBtn icon={ZoomOut} onClick={() => zoomBy(1 / 1.15)} title="缩小" />
+          <ToolBtn icon={ZoomOut} onClick={() => zoomBy(1 / 1.15)} title={t('缩小')} />
           <button
             onClick={() => setView((v) => ({ ...v, z: 1 }))}
-            title="重置为 100%"
+            title={t('重置为 100%')}
             className="flex h-9 min-w-[70px] items-center justify-center gap-1 rounded-xl border border-white/[0.06] px-2 font-mono text-[12px] text-mist-200 hover:text-white"
           >
             {Math.round(view.z * 100)}% <ChevronDown size={12} className="text-mist-400" />
           </button>
-          <ToolBtn icon={ZoomIn} onClick={() => zoomBy(1.15)} title="放大" />
+          <ToolBtn icon={ZoomIn} onClick={() => zoomBy(1.15)} title={t('放大')} />
           <Sep />
-          <ToolBtn icon={Maximize} onClick={fitView} title="适应画布" />
-          <ToolBtn icon={Trash2} onClick={removeSelected} disabled={!selected.length} danger title="删除选中 (Delete)" />
+          <ToolBtn icon={Maximize} onClick={fitView} title={t('适应画布')} />
+          <ToolBtn icon={Trash2} onClick={removeSelected} disabled={!selected.length} danger title={t('删除选中 (Delete)')} />
         </div>
 
         <span className="pointer-events-none absolute right-4 top-5 z-20 hidden font-mono text-[10px] text-mist-400/70 xl:block">
-          滚轮缩放 · 中键/空格/抓手 拖动 · Shift 多选 · 双击编辑
+          {t('滚轮缩放 · 中键/空格/抓手 拖动 · Shift 多选 · 双击编辑')}
         </span>
 
         {/* 小地图 */}
@@ -439,34 +448,34 @@ export default function Canvas() {
           <div className="mb-2 flex items-center justify-center gap-2">
             <span className="flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-[#121726]/90 px-3 py-1 text-[11px] text-mist-300 backdrop-blur">
               <span className={clsx('h-1.5 w-1.5 rounded-full', boundNode ? 'bg-brand-400' : 'bg-mist-400')} />
-              {boundNode ? `已绑定：${boundNode.label}（生成结果会连到它右侧）` : '未绑定节点 · 结果放在画布中央'}
+              {boundNode ? t('已绑定：{label}（生成结果会连到它右侧）', { label: disp(boundNode.label) }) : t('未绑定节点 · 结果放在画布中央')}
             </span>
             {boundNode && (
               <button onClick={() => setSelected([])} className="flex items-center gap-0.5 text-[11px] text-mist-400 hover:text-mist-200">
-                解除 <X size={10} />
+                {t('解除')} <X size={10} />
               </button>
             )}
           </div>
           <div className="flex items-center gap-2 rounded-2xl border border-brand-400/30 bg-[#121726]/95 p-2 shadow-[0_0_0_1px_rgba(79,227,193,.08),0_20px_50px_-20px_rgba(0,0,0,.9),0_0_40px_-18px_rgba(79,227,193,.5)] backdrop-blur-xl">
             <button
               onClick={() => addNode('image')}
-              title="添加图片节点"
+              title={t('添加图片节点')}
               className="flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-[12.5px] text-mist-200 transition hover:bg-white/5 hover:text-white"
             >
-              <ImagePlus size={16} /> 添加图片
+              <ImagePlus size={16} /> {t('添加图片')}
             </button>
             <input
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); generate(); } }}
-              placeholder="描述你想要生成的视频内容…"
+              placeholder={t('描述你想要生成的视频内容…')}
               className="h-11 min-w-0 flex-1 rounded-xl border border-white/[0.06] bg-[#0d111c] px-3.5 text-[13px] text-mist-100 outline-none placeholder:text-mist-400/70 focus:border-brand-400/50"
             />
             <select
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value))}
               className="h-11 cursor-pointer rounded-xl border border-white/[0.06] bg-[#0d111c] px-2 font-mono text-[12px] text-mist-200 outline-none"
-              title="时长"
+              title={t('时长')}
             >
               {[5, 8, 10].map((d) => <option key={d} value={d}>{d}s</option>)}
             </select>
@@ -474,7 +483,7 @@ export default function Canvas() {
               value={size}
               onChange={(e) => setSize(e.target.value)}
               className="h-11 cursor-pointer rounded-xl border border-white/[0.06] bg-[#0d111c] px-2 font-mono text-[12px] text-mist-200 outline-none"
-              title="比例"
+              title={t('比例')}
             >
               {['16:9', '9:16', '1:1'].map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
@@ -484,7 +493,7 @@ export default function Canvas() {
               className="mint-btn flex h-11 shrink-0 items-center gap-2 rounded-xl px-5 text-[14px] font-semibold"
             >
               {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
-              生成
+              {t('生成')}
             </button>
           </div>
         </div>
@@ -520,6 +529,7 @@ function ToolBtn({ icon: Icon, onClick, active, disabled, danger, title }) {
 }
 
 function Minimap({ nodes, view, vp }) {
+  const t = useT();
   const W = 176;
   const H = 116;
   if (!nodes.length) return null;
@@ -539,7 +549,7 @@ function Minimap({ nodes, view, vp }) {
     <div className="absolute bottom-5 right-5 z-20 hidden rounded-2xl border border-white/[0.07] bg-[#121726]/90 p-2.5 shadow-xl backdrop-blur md:block">
       <div className="mb-2 flex items-center justify-between px-0.5">
         <span className="flex items-center gap-1.5 text-[11.5px] text-mist-200">
-          <MapIcon size={12} className="text-mist-400" /> 小地图
+          <MapIcon size={12} className="text-mist-400" /> {t('小地图')}
         </span>
         <Expand size={11} className="text-mist-400" />
       </div>
@@ -561,12 +571,13 @@ function Minimap({ nodes, view, vp }) {
 }
 
 function CanvasNode({ node, active, onMouseDown, onDoubleClick }) {
+  const t = useT();
   const running = node.status === 'running';
   const failed = node.status === 'failed';
   const isText = node.type === 'text';
   const Icon = isText ? Type : node.type === 'image' ? ImageIcon : Video;
-  const title = isText ? '文本提示词' : node.type === 'image' ? '图片' : '视频预览';
-  const role = isText ? '输入' : '输出';
+  const title = isText ? t('文本提示词') : node.type === 'image' ? t('图片') : t('视频预览');
+  const role = isText ? t('输入') : t('输出');
   const fileName = node.mediaUrl ? decodeURIComponent(node.mediaUrl.split('/').pop().split('?')[0]) : null;
 
   return (
@@ -598,7 +609,7 @@ function CanvasNode({ node, active, onMouseDown, onDoubleClick }) {
 
       {isText ? (
         <p className="line-clamp-4 min-h-[76px] rounded-xl border border-white/[0.06] bg-[#0d111c]/80 px-3 py-2.5 text-[12px] leading-relaxed text-mist-200">
-          {node.text || '空文本，双击编辑'}
+          {node.text || t('空文本，双击编辑')}
         </p>
       ) : (
         <div className="relative overflow-hidden rounded-xl bg-black/40">
@@ -615,9 +626,9 @@ function CanvasNode({ node, active, onMouseDown, onDoubleClick }) {
                   <Loader2 size={14} className="animate-spin" /> {node.progress || 0}%
                 </div>
               ) : failed ? (
-                <span className="text-[11.5px] text-rose-400">生成失败</span>
+                <span className="text-[11.5px] text-rose-400">{t('生成失败')}</span>
               ) : (
-                <span className="text-[11.5px] text-mist-400">待生成</span>
+                <span className="text-[11.5px] text-mist-400">{t('待生成')}</span>
               )}
             </div>
           )}
@@ -634,7 +645,7 @@ function CanvasNode({ node, active, onMouseDown, onDoubleClick }) {
             <span className="truncate text-mist-200" title={node.text}>{fileName || node.text || node.label}</span>
             <span className={clsx('flex shrink-0 items-center gap-1', failed ? 'text-rose-300' : running ? 'text-mist-300' : node.mediaUrl ? 'text-brand-300' : 'text-mist-400')}>
               <span className={clsx('h-1.5 w-1.5 rounded-full', failed ? 'bg-rose-400' : running ? 'bg-amber-400' : node.mediaUrl ? 'bg-brand-400' : 'bg-mist-400')} />
-              {failed ? '失败' : running ? '生成中' : node.mediaUrl ? '生成完成' : '空'}
+              {failed ? t('失败') : running ? t('生成中') : node.mediaUrl ? t('生成完成') : t('空')}
             </span>
           </>
         )}
